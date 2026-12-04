@@ -18,7 +18,7 @@ pipeline {
 
         stage('Security Test - Dependency-Check') {
             steps {
-                echo 'ETAPA 3: ANALISIS DE DEPENDENCIAS'
+                echo 'ETAPA 3: ANALISIS DE DEPENDENCIAS (OWASP Dependency-Check)'
                 script {
                     def dcHome = tool 'dependency-check'
                     withEnv(["DC_HOME=${dcHome}"]) {
@@ -38,12 +38,39 @@ pipeline {
                     }
                 }
                 dependencyCheckPublisher pattern: 'reportes-seguridad/dependency-check-report.xml'
-                archiveArtifacts artifacts: 'reportes-seguridad/*', allowEmptyArchive: true
+            }
+        }
+
+        stage('Security Test - OSV-Scanner') {
+            steps {
+                echo 'ETAPA 4: ANALISIS DE DEPENDENCIAS (OSV-Scanner)'
+                sh '''
+                    mkdir -p .tools reportes-seguridad
+                    if [ ! -x .tools/osv-scanner ]; then
+                        curl -sSL -o .tools/osv-scanner https://github.com/google/osv-scanner/releases/latest/download/osv-scanner_linux_amd64
+                        chmod +x .tools/osv-scanner
+                    fi
+                    .tools/osv-scanner --version
+
+                    .tools/osv-scanner scan source --lockfile requirements.txt --format table || true
+                    .tools/osv-scanner scan source --lockfile requirements.txt --format html --output reportes-seguridad/osv-report.html || true
+                '''
+                publishHTML(target: [
+                    reportDir: 'reportes-seguridad',
+                    reportFiles: 'osv-report.html',
+                    reportName: 'OSV-Scanner',
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true
+                ])
             }
         }
     }
 
     post {
+        always {
+            archiveArtifacts artifacts: 'reportes-seguridad/*', allowEmptyArchive: true
+        }
         success { echo 'PIPELINE COMPLETADO CORRECTAMENTE' }
         failure { echo 'ERROR EN LA EJECUCION DEL PIPELINE' }
     }
