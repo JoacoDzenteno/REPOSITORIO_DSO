@@ -111,3 +111,14 @@ pipeline {
                 publishHTML(target: [reportDir: 'reportes-seguridad', reportFiles: 'zap-report.html',
                     reportName: 'OWASP ZAP', allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true])
             }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'reportes-seguridad/*', allowEmptyArchive: true
+        }
+        success { echo 'PIPELINE COMPLETADO CORRECTAMENTE' }
+        failure { echo 'ERROR EN LA EJECUCION DEL PIPELINE' }
+    }
+}
