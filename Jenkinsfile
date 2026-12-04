@@ -16,9 +16,21 @@ pipeline {
             }
         }
 
+        stage('Analyze - SonarQube') {
+            steps {
+                echo 'ETAPA 3: ANALISIS ESTATICO (SonarQube)'
+                script {
+                    def scannerHome = tool 'SonarScanner-DSO'
+                    withSonarQubeEnv('SonarQube-DSO') {
+                        sh "\"${scannerHome}/bin/sonar-scanner\""
+                    }
+                }
+            }
+        }
+
         stage('Security Test - Dependency-Check') {
             steps {
-                echo 'ETAPA 3: ANALISIS DE DEPENDENCIAS (OWASP Dependency-Check)'
+                echo 'ETAPA 4: ANALISIS DE DEPENDENCIAS (OWASP Dependency-Check)'
                 script {
                     def dcHome = tool 'dependency-check'
                     withEnv(["DC_HOME=${dcHome}"]) {
@@ -43,7 +55,7 @@ pipeline {
 
         stage('Security Test - OSV-Scanner') {
             steps {
-                echo 'ETAPA 4: ANALISIS DE DEPENDENCIAS (OSV-Scanner)'
+                echo 'ETAPA 5: ANALISIS DE DEPENDENCIAS (OSV-Scanner)'
                 sh '''
                     mkdir -p .tools reportes-seguridad
                     if [ ! -x .tools/osv-scanner ]; then
@@ -51,7 +63,6 @@ pipeline {
                         chmod +x .tools/osv-scanner
                     fi
                     .tools/osv-scanner --version
-
                     .tools/osv-scanner scan source --lockfile requirements.txt --format table || true
                     .tools/osv-scanner scan source --lockfile requirements.txt --format html --output reportes-seguridad/osv-report.html || true
                 '''
