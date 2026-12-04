@@ -66,14 +66,46 @@ pipeline {
                     .tools/osv-scanner scan source --lockfile requirements.txt --format table || true
                     .tools/osv-scanner scan source --lockfile requirements.txt --format html --output reportes-seguridad/osv-report.html || true
                 '''
-                publishHTML(target: [
-                    reportDir: 'reportes-seguridad',
-                    reportFiles: 'osv-report.html',
-                    reportName: 'OSV-Scanner',
-                    allowMissing: true,
-                    alwaysLinkToLastBuild: true,
-                    keepAll: true
-                ])
+                publishHTML(target: [reportDir: 'reportes-seguridad', reportFiles: 'osv-report.html',
+                    reportName: 'OSV-Scanner', allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true])
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'ETAPA 6: DEPLOY EN ENTORNO DE PRUEBA'
+                sh '''
+                    docker build -f Dockerfile.app -t flask-dso:latest .
+                    docker rm -f flask-dso || true
+                    docker run -d --name flask-dso --network red-dso -p 5000:5000 flask-dso:latest
+
+                    for i in $(seq 1 30); do
+                        if curl -s "http://flask-dso:5000/hello?name=deploy"; then
+                            echo ""
+                            echo "Aplicacion disponible en http://flask-dso:5000"
+                            break
+                        fi
+                        sleep 2
+                    done
+                '''
+            }
+        }
+
+        stage('Security Test - OWASP ZAP') {
+            steps {
+                echo 'ETAPA 7: ANALISIS DINAMICO (OWASP ZAP)'
+                sh '''
+                    mkdir -p reportes-seguridad
+                    docker pull zaproxy/zap-stable
+                    docker run --rm --network red-dso \
+                      -v jenkins_home:/zap/wrk:rw \
+                      zaproxy/zap-stable zap-full-scan.py \
+                      -t "http://flask-dso:5000/hello?name=test" \
+                      -r "${WORKSPACE#/var/jenkins_home/}/reportes-seguridad/zap-report.html" \
+                      -m 1 -I || true
+                '''
+                publishHTML(target: [reportDir: 'reportes-seguridad', reportFiles: 'zap-report.html',
+                    reportName: 'OWASP ZAP', allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true])
             }
         }
     }
