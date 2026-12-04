@@ -80,13 +80,17 @@ pipeline {
                     docker run -d --name flask-dso --network red-dso -p 5000:5000 flask-dso:latest
 
                     for i in $(seq 1 30); do
-                        if curl -s "http://flask-dso:5000/hello?name=deploy"; then
+                        if curl -sf "http://flask-dso:5000/hello?name=deploy"; then
                             echo ""
                             echo "Aplicacion disponible en http://flask-dso:5000"
-                            break
+                            exit 0
                         fi
                         sleep 2
                     done
+
+                    echo "ERROR: la aplicacion no respondio. Log del contenedor:"
+                    docker logs flask-dso
+                    exit 1
                 '''
             }
         }
@@ -107,14 +111,3 @@ pipeline {
                 publishHTML(target: [reportDir: 'reportes-seguridad', reportFiles: 'zap-report.html',
                     reportName: 'OWASP ZAP', allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true])
             }
-        }
-    }
-
-    post {
-        always {
-            archiveArtifacts artifacts: 'reportes-seguridad/*', allowEmptyArchive: true
-        }
-        success { echo 'PIPELINE COMPLETADO CORRECTAMENTE' }
-        failure { echo 'ERROR EN LA EJECUCION DEL PIPELINE' }
-    }
-}
